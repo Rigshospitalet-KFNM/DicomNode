@@ -101,7 +101,7 @@ namespace INTERPOLATION {
     const Index<3> global_index = get_gidx();
     FlatIndex flat_global_index = destination_extent.flat_index(global_index);
     if (flat_global_index.has_value()) {
-      Point<3> index_point = Point<3>{global_index.x() , global_index.y(), global_index.z() };
+      const Point<3> index_point = Point<3>{global_index.x() , global_index.y(), global_index.z() };
       destination_data[flat_global_index] = source_volume.interpolate_at_index_point(index_point * cheats.composed_basis + cheats.composed_offset);
     }
   }

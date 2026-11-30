@@ -1049,9 +1049,7 @@ TEST(INTERPOLATION, SAME_RESULTS_FROM_INTERPOLATION_METHODS) {
   };
 
   interpolation_check(gpu_interpolation_linear);
-
   interpolation_check(gpu_interpolation_linear_cheating);
-
   interpolation_check(gpu_interpolation_linear_shared_cheating);
 
 
