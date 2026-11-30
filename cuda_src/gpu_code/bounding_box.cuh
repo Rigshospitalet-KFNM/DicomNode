@@ -79,8 +79,8 @@ class BoundingBoxOP_3D {
     return a.x_min == b.x_min
         && a.x_max == b.x_max
         && a.y_min == b.y_min
-        && a.y_min == b.y_min
-        && a.z_min == b.z_max
+        && a.y_max == b.y_max
+        && a.z_min == b.z_min
         && a.z_max == b.z_max;
   };
 

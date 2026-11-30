@@ -1,14 +1,10 @@
 #pragma once
 
 #include<stdint.h>
-#include<concepts>
+
 #include<assert.h>
 
 #include"core/core.cuh"
-
-#include"map_reduce.cuh"
-
-
 
 enum STATUS_FLAGS: uint8_t {
   STATUS_INVALID=0,

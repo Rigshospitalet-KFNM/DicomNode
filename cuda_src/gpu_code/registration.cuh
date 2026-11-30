@@ -63,6 +63,8 @@ auto centerImage(DicomNodeRunner& runner, Image<3, T>& host_image) {
   runner | [&]{
     return CENTER_OF_GRAVITY::center_of_gravity(host_image.volume, center_of_gravity);
   };
+
+  return;
 }
 
 /*

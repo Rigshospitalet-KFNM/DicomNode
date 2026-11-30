@@ -150,16 +150,16 @@ struct Extent final {
     return sizes[DIMENSIONS - 3];
   }
 
-  constexpr __device__ __host__ u32* begin() noexcept{
-    return &sizes[0];
+  constexpr __device__ __host__ u32* begin() noexcept {
+    return sizes;
   }
 
-  constexpr __device__ __host__ u32* end() noexcept{
-    return &sizes[DIMENSIONS - 1];
+  constexpr __device__ __host__ u32* end() noexcept {
+    return sizes + DIMENSIONS;
   }
 
   [[nodiscard]] constexpr __device__ __host__ const u32* begin() const noexcept{
-    return &sizes[0];
+    return sizes;
   }
 
   [[nodiscard]] constexpr __device__ __host__ const u32* end() const noexcept{
@@ -268,5 +268,3 @@ struct IndexIterator {
     return iterator{ .extent = extent, .flat_index=extent.elements()};
   }
 };
-
-

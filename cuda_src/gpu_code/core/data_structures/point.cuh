@@ -122,10 +122,10 @@ struct Point final {
     return v;
   }
 
-  constexpr __device__ __host__ Point<DIMENSIONS>& operator/=(const f32& value) const noexcept {
+  constexpr __device__ __host__ Point<DIMENSIONS>& operator/=(const f32& value) noexcept {
   #pragma unroll
     for (u8 i = 0; i < DIMENSIONS; i++) {
-      points[i] /= points[i] / value;
+      points[i] /= value;
     }
 
     return *this;

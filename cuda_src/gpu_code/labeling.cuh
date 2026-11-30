@@ -227,8 +227,8 @@ dicomNodeError_t connectedComponentLabeling2D(
     : num_cols / BLOCK_SIZE_X;
 
   const uint32_t grid_y = num_rows % BLOCK_SIZE_Y ?
-      num_rows / BLOCK_SIZE_X + 1
-    : num_rows / BLOCK_SIZE_X;
+      num_rows / BLOCK_SIZE_Y + 1
+    : num_rows / BLOCK_SIZE_Y;
 
 
 	dim3 grid {grid_x, grid_y, 1};

@@ -14,9 +14,11 @@
 
 #include<stdint.h>
 
+#ifdef FALSE
 #include"declarations.hpp"
 
 
+/* THIS DOESN'T WORK BECAUSE OF MISALIGNED ADDRESS */
 
 template<typename T>
 __device__ T shuffle_up(T* val, i32 delta){
@@ -24,9 +26,7 @@ __device__ T shuffle_up(T* val, i32 delta){
 }
 
 
-/* THIS DOESN'T WORK BECAUSE OF MISALIGNED ADDRESS */
 
-#ifdef FALSE
 
 /**
  * @brief Function for shuffling any data structure for not limited by
