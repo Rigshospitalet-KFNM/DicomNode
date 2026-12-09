@@ -186,7 +186,7 @@ static std::tuple<dicomNodeError_t, cudaDeviceProp> get_current_device(){
   return {runner.error(), prop};
 }
 
-template<class R, class... Args>
+template<typename R, typename... Args>
 u64 maximize_shared_memory(R (kernel)(Args...)){
   auto [error, dev_prop] = get_current_device();
   if (error == dicomNodeError_t::SUCCESS && dev_prop.major >= 7){
@@ -235,6 +235,7 @@ dicomNodeError_t pointer_location_dependent_code(PTR_T* pointer, Args... args) {
  * @tparam DeviceFunction The function that should run if the pointer is a device pointer
  * @tparam PTR_T The Type of pointer
  * @tparam Args Arguments for the functions. Note that both functions should have the same arguments
+ * @param runner an already created DicomnodeRunner to use.
  * @param pointer A nonnull host or device pointer
  * @param args Arguments for the
  * @return
@@ -245,7 +246,7 @@ template<auto HostFunction, auto DeviceFunction, typename PTR_T, typename... Arg
   //         std::same_as<std::invoke_result_t<decltype(HostFunction)>, dicomNodeError_t> &&
   //         std::same_as<std::invoke_result_t<decltype(DeviceFunction)>, dicomNodeError_t>
 dicomNodeError_t pointer_location_dependent_code(DicomNodeRunner& runner, PTR_T* pointer, Args... args) {
-  cudaPointerAttributes attr;
+  cudaPointerAttributes attr{};
 
   runner | [&]() {
     return cudaPointerGetAttributes(&attr, pointer);
