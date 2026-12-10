@@ -1003,19 +1003,21 @@ TEST(REGISTRATION, REGISTRATION_FULL_EXAMPLE_TRANSLATION_ONLY) {
   const auto source_data_ptr = std::make_unique<cuda::std::array<f32, extent64.elements()>>();
   auto& source_data = *source_data_ptr;
 
+  /* So I kinda want to   */
+
   apply_bound(source_data, extent64, ArrayDataBlock<f32, 3>{
      .bounds=cuda::std::array{
-      Bound{1,32},
-      Bound{1,32},
-      Bound{1,32}
+      Bound{11,32},
+      Bound{11,32},
+      Bound{11,32}
     }, .value = 1.0f}
   );
   auto target_data = create_blank_array<f32, extent64.elements()>();
   apply_bound(target_data, extent64, ArrayDataBlock<f32, 3>{
   .bounds=cuda::std::array{
-    Bound{29,60},
-    Bound{29,60},
-    Bound{29,60}
+    Bound{29,50},
+    Bound{29,50},
+    Bound{29,50}
   }, .value = 1.0f});
 
 
@@ -1107,29 +1109,12 @@ TEST(REGISTRATION, REGISTRATION_FULL_EXAMPLE_TRANSLATION_ONLY) {
 
   REGISTRATION::Optimizer<f32> optimizer(cost_function);
 
-  /*
-  optimizer.step_size = REGISTRATION::ImageTranslation{
-    .scale = 1.0f,
-    .translations = Point<3>(1.0f,1.0f,1.0f),
-    .rotations = cuda::std::array{0.0f,0.0f,0.0f}
-  };
-  */
-
-  std::printf("Cost: %f\n", optimizer.cost());
-
   while (runner.error() == SUCCESS && optimizer.should_continue()) {
     optimizer.optimize(cost_function);
-    std::printf("Cost at: %f\n translations: (%f,%f,%f)\n",
-      optimizer.best_params.cost,
-      optimizer.best_params.affine.translations[0],
-      optimizer.best_params.affine.translations[1],
-      optimizer.best_params.affine.translations[2]
-    );
-
   }
 
-  std::printf("Ran Iterations: %i\n", optimizer.iterations);
-  std::printf("Cost: %f\n", optimizer.cost());
+  EXPECT_LT(optimizer.iterations, optimizer.max_iterations);
+  EXPECT_EQ(optimizer.cost(), 0.0f);
 
   cudaFree(device_source_volume);
   cudaFree(device_temp_volume);

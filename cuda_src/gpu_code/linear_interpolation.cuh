@@ -133,10 +133,10 @@ dicomNodeError_t gpu_interpolation_linear(
         device_out_data
       );
       return cudaGetLastError();
-    } | [&](){
-      free_device_memory(&device_destination_image, &device_source_image);
-      return dicomNodeError_t::SUCCESS;
-    };
+  } | [&](){
+    free_device_memory(&device_destination_image, &device_source_image);
+    return dicomNodeError_t::SUCCESS;
+  };
 
   return runner.error();
 }
@@ -167,7 +167,7 @@ dicomNodeError_t gpu_interpolation_linear_intermediate(
   | [&](){ return cudaMemcpy(device_destination_image, &host_destination_image, sizeof(Image<3, T>), cudaMemcpyDefault);}
   | [&](){
     const dim3 envelope_grid = get_envelope_grid<THREAD_BLOCK_3D>(host_destination_image.extent());
-    INTERPOLATION::kernel_interpolation_linear_cheating<<<envelope_grid, THREAD_BLOCK_3D>>>(
+    INTERPOLATION::kernel_interpolation_linear_intermediate<<<envelope_grid, THREAD_BLOCK_3D>>>(
       host_source_image.volume,
       host_destination_image.extent(),
       intermediate,
