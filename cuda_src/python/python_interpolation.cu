@@ -158,7 +158,7 @@ std::tuple<dicomNodeError_t, python_array<T>> interpolate_linear_templated_image
     | [&](){ return check_buffer_pointers(out_buffer, out_image_elements);}
     | [&](){ return load_image<T>(&host_image, image); }
     | [&](){ return cudaMalloc(&out_image.volume.data, out_image_size);}
-    | [&](){ return gpu_interpolation_linear_shared_cheating<T>(
+    | [&](){ return gpu_interpolation_linear_cheating<T>(
       host_image, out_image, out_image.volume.data
     );}
     | [&](){

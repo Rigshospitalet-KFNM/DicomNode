@@ -36,11 +36,11 @@ struct Volume {
     return m_extent.elements() * sizeof(T);
   }
 
-  [[nodiscard]] constexpr  __device__ __host__  size_t elements() const noexcept {
+  [[nodiscard]] constexpr __device__ __host__  size_t elements() const noexcept {
     return m_extent.elements();
   }
 
-  [[nodiscard]] constexpr  __device__ __host__  bool is_allocated() const noexcept {
+  [[nodiscard]] constexpr __device__ __host__  bool is_allocated() const noexcept {
     return data == nullptr;
   }
 
@@ -53,6 +53,7 @@ struct Volume {
   }
 
   [[nodiscard]] constexpr __device__ __host__ const T& at(const Index<DIMENSIONS>& index) const noexcept {
+    // This function does the extent check first. I am assuming the optimizer is smart enough to remove the abstractions
     const FlatIndex flat_index = m_extent.flat_index(index);
 
     if(!flat_index.has_value()){
@@ -72,8 +73,12 @@ struct Volume {
     return data[flat_index];
   }
 
+  /* Returns the value at an index.
+   *
+   *
+   */
   [[nodiscard]] constexpr __device__ __host__ const T& at(const u64& flat_index) const {
-    Index<3> idx = m_extent.from_flat_index(flat_index);
+    const Index<3> idx = m_extent.from_flat_index(flat_index);
 
     if (!m_extent.contains(idx)) {
       return default_value;
@@ -115,6 +120,16 @@ template<typename T>
 Volume(T) -> Volume<3, T>;
 Volume() -> Volume<3, f32>;
 
+
+/**
+ * @brief
+ * @tparam T
+ * @param original_volume
+ * @param sub_volume_data_ptr
+ * @param new_extent
+ * @param offset_index
+ * @return
+ */
 template<typename T>
 [[nodiscard]] __device__ __host__ Volume<3, T> sub_volume(
     const Volume<3, T>& original_volume,
@@ -133,6 +148,7 @@ template<typename T>
 
     sub_volume_data_ptr[flat_index] = original_volume.at(original_index);
   }
+
   __syncthreads();
   #else
 

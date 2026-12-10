@@ -606,12 +606,42 @@ TEST(VOLUME, SUB_VOLUME_GPU_SMALL_OUTSIDE){
   cudaFree(dev_out_pointer);
 }
 
+constexpr static u32 BOXES = 8;
+
+constexpr __device__ static Extent<3> extent_64{64,64,64};
+constexpr __device__ static Extent<3> extent_10{10,10,10};
+constexpr __device__ static cuda::std::array<Index<3>, BOXES> offsetIndexes{
+  Index<3>{10,10,10},
+  Index<3>{40,10,10},
+  Index<3>{10,40,10},
+  Index<3>{40,40,10},
+  Index<3>{10,10,40},
+  Index<3>{40,10,40},
+  Index<3>{10,40,40},
+  Index<3>{40,40,40},
+};
+
+__global__ static void SUB_VOLUME_GPU_LARGER_THAN_THREAD_BLOCK_KERNEL(
+  Volume<3, f32> sourceVolume,
+  cuda::std::array<Volume<3, f32>, BOXES>* sub_volumes_ptr,
+  cuda::std::array<f32*, BOXES>* sub_volume_data_ptrs_ptr
+) {
+  cuda::std::array<Volume<3, f32>, BOXES>& sub_volumes = *sub_volumes_ptr;
+  cuda::std::array<f32*, BOXES>& sub_volume_data_ptrs = *sub_volume_data_ptrs_ptr;
+
+  if (blockIdx.x >= BOXES) {
+    return;
+  }
+
+  sub_volumes[blockIdx.x] = sub_volume<f32>(
+    sourceVolume,
+    sub_volume_data_ptrs[blockIdx.x],
+    extent_10,
+    offsetIndexes[blockIdx.x]
+  );
+}
+
 TEST(VOLUME, SUB_VOLUME_GPU_LARGER_THAN_THREAD_BLOCK) {
-  constexpr static Extent<3> extent_64{64,64,64};
-  constexpr static Extent<3> extent_10{10,10,10};
-
-  constexpr static u32 BOXES = 8;
-
   const auto data_ptr = std::make_unique<cuda::std::array<f32, extent_64.elements()>>();
   auto& data = *data_ptr;
 
@@ -680,20 +710,34 @@ TEST(VOLUME, SUB_VOLUME_GPU_LARGER_THAN_THREAD_BLOCK) {
     .default_value = -1.0f
   };
 
-  cudaMalloc(volume.data(), volume.size());
+  // Initialize GPU Memory - Note we just want to pass a couple of points
+  cudaMalloc(&volume.data, volume.size());
+  cudaMemcpy(volume.data, data.data(), volume.size(), cudaMemcpyDefault);
 
-  cuda::std::array<Volume<3, f32>*, BOXES> device_volumes = {};
-  cuda::std::array<f32*, extent_10.elements()> device_data = {};
-  for (auto& device_volume_ptr : device_volumes) {
-    cudaMalloc(&device_volume_ptr, sizeof(device_volume_ptr));
+  cuda::std::array<Volume<3, f32>, BOXES>* device_volumes = nullptr;
+  cudaMallocManaged(&device_volumes, sizeof(cuda::std::array<Volume<3, f32>, BOXES>));
+
+  cuda::std::array<f32*, BOXES>* device_data = nullptr;
+  cudaMallocManaged(&device_data, sizeof(cuda::std::array<f32*, BOXES>));
+  for (u8 i = 0; i < BOXES; ++i) {
+    auto& data_ptr = device_data[0][i];
+    cudaMallocManaged(&data_ptr, sizeof(f32) * extent_10.elements());
+  }
+
+  SUB_VOLUME_GPU_LARGER_THAN_THREAD_BLOCK_KERNEL<<<128, BOXES>>>(volume, device_volumes,device_data);
+  cudaDeviceSynchronize();
+
+  for (i32 i = 0; i < BOXES; ++i) {
+    EXPECT_FLOAT_EQ(sum_host_volume(device_volumes[0][i]), expected[i]);
   }
 
   cudaFree(volume.data);
-  for (const auto& device_volume_ptr : device_volumes) {
-    cudaFree(device_volume_ptr);
+  cudaFree(device_volumes);
+
+  for (const auto& device_data_ptr : *device_data) {
+    cudaFree(device_data_ptr);
   }
-
-
+  cudaFree(device_data);
 }
 
 

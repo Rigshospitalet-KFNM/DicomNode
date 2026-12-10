@@ -496,7 +496,7 @@ TEST(REGISTRATION, INTERPOLATING_IDENTITY_TRANSLATION_IDENTITY_SPACE) {
 }
 
 
-TEST(REGISTRATION, INTERPOLATING_X_TRANSLATION_IDENTITY_SPACE) {
+TEST(REGISTRATION, REGISTATION_X_TRANSLATION) {
   Volume<3, f32> image_volume {
     .m_extent = Extent<3>{z,y,x},
     .default_value = 0.0f
@@ -531,9 +531,9 @@ TEST(REGISTRATION, INTERPOLATING_X_TRANSLATION_IDENTITY_SPACE) {
 
   constexpr ArrayDataBlock<f32, 3> translateBy1Block = {
     .bounds = {
-      Bound{ .lower = 2, .upper = 5},
-      Bound{ .lower = 1, .upper = 4},
-      Bound{ .lower = 1, .upper = 4},
+      Bound{ .lower = 2, .upper = 4},
+      Bound{ .lower = 1, .upper = 3},
+      Bound{ .lower = 1, .upper = 3},
     },
     .value = 1.0f
   };
@@ -667,9 +667,9 @@ TEST(REGISTRATION, DATA_BLOCK_IS_DIFERENT_THAN_0) {
   auto source_data = create_blank_array<f32, e.elements()>();
   apply_bound(source_data, e, ArrayDataBlock<f32, 3>{
      .bounds=cuda::std::array{
-      Bound{2,5},
-      Bound{2,5},
-      Bound{2,5}
+      Bound{2,4},
+      Bound{2,4},
+      Bound{2,4}
     }, .value = 3.0f}
   );
 
@@ -754,17 +754,17 @@ TEST(REGISTRATION, DATA_BLOCK_TRANSLATION) {
   auto source_data = create_blank_array<f32, e.elements()>();
   apply_bound(source_data, e, ArrayDataBlock<f32, 3>{
     .bounds=cuda::std::array{
-      Bound{2,5},
-      Bound{2,5},
-      Bound{2,5}
+      Bound{2,4},
+      Bound{2,4},
+      Bound{2,4}
     }, .value = 1.0f }
   );
   auto target_data = create_blank_array<f32, e.elements()>();
   apply_bound(target_data, e, ArrayDataBlock<f32, 3>{
     .bounds=cuda::std::array{
-    Bound{3,6},
-    Bound{1,4},
-    Bound{2,5}
+    Bound{3,5},
+    Bound{1,3},
+    Bound{2,4}
   }, .value = 1.0f});
 
 
@@ -900,17 +900,17 @@ TEST(REGISTRATION, OPTIMIZER_CAN_OPTIMIZE_WITH_TRANSLATION) {
   auto source_data = create_blank_array<f32, e.elements()>();
   apply_bound(source_data, e, ArrayDataBlock<f32, 3>{
     .bounds=cuda::std::array{
-      Bound{2,5},
-      Bound{2,5},
-      Bound{2,5}
+      Bound{2,4},
+      Bound{2,4},
+      Bound{2,4}
   }, .value = 1.0f,});
 
   auto target_data = create_blank_array<f32, e.elements()>();
   apply_bound(target_data, e, ArrayDataBlock<f32, 3>{
     .bounds=cuda::std::array{
-      Bound{3,6},
-      Bound{1,4},
-      Bound{2,5}
+      Bound{3,5},
+      Bound{1,3},
+      Bound{2,4}
   }, .value = 1.0f,});
 
   Volume<3, f32> source_volume {

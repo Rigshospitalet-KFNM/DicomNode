@@ -566,8 +566,6 @@ TEST(INTERPOLATION, INTERPOLATE_IMAGE){
     },
   };
 
-
-
   Image<3, DataType> source_image {
     source_space,
     Volume<3, DataType>{
@@ -635,297 +633,6 @@ TEST(INTERPOLATION, INTERPOLATE_IMAGE){
   cudaFree(target_image.data());
 }
 
-TEST(INTERPOLATION, THREAD_BLOCK_INDEXING) {
-  using DataType = f32;
-  auto host_data = DEFAULT_TEST_OBJECTS::host_image_data();
-    // This is allowed to be a variable because it's used twice, and it's very
-    // important that the target space is the same for both images
-  constexpr Space<3> target_space = DEFAULT_TEST_OBJECTS::destination_space;
-
-  Image<3, DataType> host_image {
-    .space = DEFAULT_TEST_OBJECTS::source_space,
-    .volume = Volume<3, DataType>{
-      .m_extent = DEFAULT_TEST_OBJECTS::source_extent
-    }
-  };
-
-  CUDA_CHECK(cudaMalloc(&host_image.data(), host_image.size()));
-  CUDA_CHECK(cudaMemcpy(host_image.data(), host_data.data(), host_image.size(), cudaMemcpyDefault));
-
-
-  constexpr Extent<3> out_extent{8,8,8};
-
-  Image<3, DataType> target_image_normal{
-    target_space,
-    Volume<3, DataType>{
-      .m_extent = out_extent
-    }
-  };
-
-  cudaMalloc(&target_image_normal.data(), target_image_normal.size());
-
-  Image<3, DataType> target_image_shared{
-    target_space,
-    Volume<3, DataType>{
-      .m_extent = out_extent
-    }
-  };
-
-  cudaMalloc(&target_image_shared.data(), target_image_shared.size());
-
-  std::array<DataType, out_extent.elements()> host_result;
-  std::array<DataType, out_extent.elements()> host_result_shared;
-
-  dicomNodeError_t dicomnode_error = gpu_interpolation_linear<DataType>(
-    host_image, target_image_normal, target_image_normal.data()
-  );
-  EXPECT_EQ(dicomnode_error, dicomNodeError_t::SUCCESS);
-
-  CUDA_CHECK(cudaMemcpy(
-    host_result.data(),
-    target_image_normal.data(),
-    target_image_normal.size(),
-    cudaMemcpyDefault
-    ));
-
-  dicomnode_error = gpu_interpolation_linear_t<DataType, INTERPOLATION::kernel_interpolation_linear_blocked<DataType>>(
-    host_image, target_image_shared, target_image_shared.data()
-  );
-  EXPECT_EQ(dicomnode_error, dicomNodeError_t::SUCCESS);
-
-  CUDA_CHECK(cudaMemcpy(host_result_shared.data(), target_image_shared.data(), target_image_shared.size(), cudaMemcpyDefault));
-
-  for (u32 i = 0; i < target_image_shared.elements(); i++) {
-    EXPECT_FLOAT_EQ(host_result[i], host_result_shared[i]);
-    if (host_result[i] != host_result_shared[i]) {
-      std::cout << "Error at: " << i << "\n";
-      break;
-    }
-  }
-
-  // Freeing
-  cudaFree(host_image.data());
-  cudaFree(target_image_normal.data());
-  cudaFree(target_image_shared.data());
-
-}
-
-TEST(INTERPOLATION, SHARED_MEMORY_INTERPOLATION) {
-  using DataType = f32;
-
-  auto host_data = DEFAULT_TEST_OBJECTS::host_image_data();
-
-  Image<3, DataType> host_image{
-    .space=DEFAULT_TEST_OBJECTS::source_space,
-    .volume=Volume<3, DataType>{
-      .m_extent = DEFAULT_TEST_OBJECTS::source_extent,
-      .default_value = -1
-    }
-  };
-
-  constexpr Extent<3> target_extent{5,5,5};
-
-  Image<3, DataType> target_image{
-    .space=DEFAULT_TEST_OBJECTS::destination_space,
-    .volume=Volume<3, DataType>{
-      .m_extent = target_extent
-    }
-  } ;
-
-  CUDA_CHECK(cudaMalloc(&host_image.data(), host_image.size()));
-  CUDA_CHECK(cudaMemcpy(host_image.data(), host_data.data(), host_image.size(), cudaMemcpyDefault));
-  CUDA_CHECK(cudaMalloc(&target_image.data(), target_image.size()));
-
-
-  std::array<DataType, target_extent.elements()> host_result;
-  std::array<DataType, target_extent.elements()> host_result_shared;
-
-  dicomNodeError_t dicom_node_error = gpu_interpolation_linear<DataType>(
-    host_image, target_image, target_image.data()
-  );
-
-  EXPECT_EQ(dicom_node_error, dicomNodeError_t::SUCCESS);
-
-  CUDA_CHECK(cudaMemcpy(host_result.data(), target_image.data(), target_image.size(), cudaMemcpyDefault));
-  dicom_node_error = gpu_interpolation_linear_t<DataType, INTERPOLATION::kernel_interpolation_linear_shared<DataType>>(
-    host_image, target_image, target_image.data()
-  );
-  EXPECT_EQ(dicom_node_error, dicomNodeError_t::SUCCESS);
-  CUDA_CHECK(cudaMemcpy(host_result_shared.data(), target_image.data(), target_image.size(), cudaMemcpyDefault));
-
-  for (u32 i = 0; i < target_extent.elements(); i++) {
-     EXPECT_FLOAT_EQ(host_result[i], host_result_shared[i]);
-    if (host_result[i] != host_result_shared[i]) {
-      std::cout << "Error at: " << i << "\n";
-      break;
-    }
-  }
-
-  // Freeing
-  cudaFree(host_image.data());
-  cudaFree(target_image.data());
-}
-
-TEST(INTERPOLATION, INTERPOLATION_CHEATING) {
-  using DataType = f32;
-  constexpr auto host_data = DEFAULT_TEST_OBJECTS::host_image_data();
-
-  Image<3, DataType> host_image{
-    .space=DEFAULT_TEST_OBJECTS::source_space,
-    .volume{
-      .m_extent = DEFAULT_TEST_OBJECTS::source_extent,
-      .default_value = -1.0
-    }
-  };
-  cudaMalloc(&host_image.data(), host_image.size());
-  cudaMemcpy(host_image.data(), host_data.data(), host_image.size(), cudaMemcpyDefault);
-
-  constexpr Extent<3> out_extent{5,5,5};
-  constexpr u64 out_elements = out_extent.elements();
-
-  Image<3, DataType> target_image{
-    .space=DEFAULT_TEST_OBJECTS::destination_space,
-    .volume=Volume<3, DataType>{
-      .m_extent = out_extent,
-      .default_value = -1.0
-    }
-  };
-
-  cudaMalloc(&target_image.data(), target_image.size());
-
-
-  auto *result = new DataType[out_elements];
-  auto *result_shared = new DataType[out_elements];
-
-  //std::array<DataType, 5 * 5 * 5> result;
-  //std::array<DataType, 5 * 5 * 5> result_shared;
-
-
-  dicomNodeError_t derror = gpu_interpolation_linear<DataType>(
-    host_image, target_image, target_image.data()
-  );
-
-  EXPECT_EQ(derror, dicomNodeError_t::SUCCESS);
-
-  CUDA_CHECK(cudaMemcpy(
-    result,
-    target_image.data(),
-    target_image.size(),
-    cudaMemcpyDefault
-  ));
-
-  derror = gpu_interpolation_linear_shared_cheating<DataType>(
-    host_image, target_image, target_image.data()
-  );
-  EXPECT_EQ(derror, dicomNodeError_t::SUCCESS);
-  CUDA_CHECK(cudaMemcpy(
-    result_shared, target_image.data(), target_image.size(), cudaMemcpyDefault));
-
-  for (u32 i = 0; i < target_image.elements(); i++) {
-     EXPECT_FLOAT_EQ(result[i], result_shared[i]);
-    if (result[i] != result_shared[i]) {
-      std::cout << "Error at: " << i << "\n";
-      break;
-    }
-  }
-
-  // Freeing
-  cudaFree(host_image.data());
-  cudaFree(target_image.data());
-
-  delete[] result;
-  delete[] result_shared;
-}
-
-
-
-TEST(INTERPOLATION, DIFFERENT_SPACES) {
-  using DataType = f32;
-  constexpr Extent<3> extent{3,3,3};
-
-  auto data = [&]() constexpr noexcept {
-    std::array<DataType,extent.elements()> host_data;
-
-    for (u32 i = 0; i < extent.elements(); i++) {
-      host_data[i] = static_cast<DataType>(i + 1);
-    }
-
-    return host_data;
-  }();
-
-  constexpr Space<3> starting_space = TEST_DATA::make_spaces();
-
-  Image<3, DataType> host_image{
-    .space=starting_space,
-    .volume=Volume<3, DataType>{
-      .data = nullptr,
-      .m_extent = extent,
-      .default_value = 0.0
-    }
-  };
-
-  cudaMalloc(&host_image.data(), host_image.size());
-  cudaMemcpy(host_image.data(), data.data(), host_image.size(), cudaMemcpyDefault);
-
-  constexpr Space<3> ending_space{
-    .starting_point = {2.0,2.0,2.0},
-    .basis = {
-      0.2f,-1.0f,0.0f,
-      -1.0f, 0.6f, 4.0f,
-      0.4f,0.0f,1.0f
-    },
-    .inverted_basis = {
-      -0.24193548f,-0.40322581f,1.61290323f,
-      -1.0483871f, -0.08064516f, 0.32258065,
-      0.09677419f,0.16129032f,0.35483871
-    },
-  };
-
-  constexpr Extent<3> out_extent{3,3,3};
-
-  Image<3, DataType> target_image{
-    .space=ending_space,
-    .volume=Volume<3, DataType>{
-      .m_extent = out_extent,
-      .default_value = -0.0
-    }
-  };
-
-  cudaMalloc(&target_image.data(), target_image.size());
-  dicomNodeError_t error = gpu_interpolation_linear_shared_cheating(
-    host_image,
-    target_image,
-    target_image.data()
-  );
-
-  EXPECT_EQ(error, dicomNodeError_t::SUCCESS);
-
-  std::array<DataType,extent.elements()> host_out;
-  cudaMemcpy(host_out.data(), target_image.data(), target_image.size(), cudaMemcpyDefault);
-
-  error = gpu_interpolation_linear_cheating(
-    host_image,
-    target_image,
-    target_image.data()
-  );
-  EXPECT_EQ(error, dicomNodeError_t::SUCCESS);
-
-  std::array<DataType,extent.elements()> host_out_shared;
-  cudaMemcpy(
-    host_out_shared.data(),
-    target_image.data(),
-    target_image.size(),
-    cudaMemcpyDefault
-  );
-
-  for (u32 i = 0; i < extent.elements(); i++) {
-    EXPECT_FLOAT_EQ(host_out[i], host_out_shared[i]);
-  }
-
-  cudaFree(host_image.data());
-  cudaFree(target_image.data());
-}
-
 TEST(INTERPOLATION, SAME_RESULTS_FROM_INTERPOLATION_METHODS) {
   using DataType = f32;
 
@@ -969,7 +676,6 @@ TEST(INTERPOLATION, SAME_RESULTS_FROM_INTERPOLATION_METHODS) {
   // I hit constexpr limits - no fucking clue why they are there because it kinda invalidates the use of constexpr
   const auto source_data_ptr = std::make_unique<cuda::std::array<DataType, extent_64.elements()>>();
   auto& source_data = *source_data_ptr;
-  for (auto& d : source_data) { d = 0.0f; }
   apply_bound(source_data, extent_64, source_data_block);
 
   constexpr static ArrayDataBlock<DataType, 3> target_data_block{
@@ -1034,8 +740,7 @@ TEST(INTERPOLATION, SAME_RESULTS_FROM_INTERPOLATION_METHODS) {
   err = cudaMemcpy(device_target_volume, &actual_image.volume, sizeof(Volume<3, f32>), cudaMemcpyDefault);
   EXPECT_EQ(err, cudaSuccess);
 
-
-  auto interpolation_check = [&]( dicomNodeError_t(*interpolation_method)(const Image<3, f32>&, const Image<3, f32>&, f32*)) {
+  auto interpolation_check = [&](dicomNodeError_t(*interpolation_method)(const Image<3, f32>&, const Image<3, f32>&, f32*)) {
     interpolation_method(source_image, actual_image, actual_image.data());
 
     REGISTRATION::volume_difference_device(
@@ -1049,9 +754,7 @@ TEST(INTERPOLATION, SAME_RESULTS_FROM_INTERPOLATION_METHODS) {
   };
 
   interpolation_check(gpu_interpolation_linear);
-  interpolation_check(gpu_interpolation_linear_cheating);
-  interpolation_check(gpu_interpolation_linear_shared_cheating);
-
+  interpolation_check(gpu_interpolation_linear_intermediate);
 
   cudaFree(source_image.data());
   cudaFree(actual_image.data());

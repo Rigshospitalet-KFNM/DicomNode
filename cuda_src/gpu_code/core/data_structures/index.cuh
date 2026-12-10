@@ -91,7 +91,7 @@ struct Index final {
     return coordinates[2];
   }
 
-  constexpr __device__ __host__ bool operator== (const Index<DIMENSIONS>& other) const {
+  constexpr __device__ __host__ bool operator==(const Index<DIMENSIONS>& other) const {
     #pragma unroll
     for(u8 i = 0; i < DIMENSIONS; i++){
       if(coordinates[i] != other[i]){
@@ -103,8 +103,16 @@ struct Index final {
   }
 };
 
+/**
+ * @brief Converts a number to an Index with the binary values of that number.
+ * For instance 13 is 0x1101 would return an index with values 1,0,1,1. ~ Remember x,y,z ordering of Indexes.
+ * This is useful for traversing corners of a N-dimensional cube.
+ * @tparam DIMENSION The dimensionality of the cube
+ * @param dimensional_count a Number between 0 and 1 << DIMENSIONS
+ * @return
+ */
 template<u8 DIMENSION>
-constexpr __device__ __host__ Index<DIMENSION> dimensional_offset(u8 dimensional_count) noexcept {
+constexpr __device__ __host__ Index<DIMENSION> dimensional_offset(const u8 dimensional_count) noexcept {
   Index<DIMENSION> return_index;
 
   #pragma unroll

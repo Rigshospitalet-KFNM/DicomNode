@@ -28,7 +28,7 @@ Rules:
 Guidelines:
 * No exceptions
 * Args to all functions should be objects defined by Dicomnode.
-* Leave every commit, such that the code compiles atleast
+* Leave every commit, such that the code compiles at least.
 
 I'm really not sure, there's much of a benefit to a non-unity build because 
 most of the changes happens in the gpu code which are imported by all modules
