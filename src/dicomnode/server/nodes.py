@@ -103,6 +103,8 @@ class AbstractPipeline():
   patient_identifier_tag: int = 0x00100020 # Patient ID
   "Dicom tag to separate each study in the PipelineTree"
 
+  Identifier: Type[DicomIdentifier]
+
   data_directory: Optional[Path] = None
   """If None the pipeline will only store data in memory before processing.
   If Path, then the pipeline store root of the tree at that path. Creates folder
@@ -207,7 +209,7 @@ class AbstractPipeline():
         STUDY_EXPIRATION_DAYS=self.study_expiration_days,
         PATIENT_IDENTIFIER_TAG=self.patient_identifier_tag,
         LAZY_STORAGE=self.lazy_storage,
-        IDENTIFIER=DicomIdentifier(identifying_tag=self.patient_identifier_tag),
+        IDENTIFIER=self.Identifier(identifying_tag=self.patient_identifier_tag),
         AE_TITLE=self.ae_title,
         IP=self.ip,
         PORT=self.port,

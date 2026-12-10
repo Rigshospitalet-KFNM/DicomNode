@@ -4,6 +4,7 @@
 # Python Standard Library
 from functools import reduce
 import importlib.util
+import hashlib
 from enum import Enum
 from types import EllipsisType
 from typing import Any,Callable, List, Literal, Iterable, Optional, Tuple, Union
@@ -553,6 +554,20 @@ class DicomIdentifier:
       raise KeyError(f"{hex(self.identifier)} is missing from dataset")
 
     return "Missing Identifier"
+
+class HashingIdentifier(DicomIdentifier):
+  identifier: int
+  fail_on_missing : bool
+
+  def __call__(self, dataset: Dataset) -> str:
+    if self.identifier in dataset:
+      return hashlib.sha256(str(dataset[self.identifier].value).encode()).hexdigest()[:16]
+
+    if self.fail_on_missing:
+      raise KeyError(f"{hex(self.identifier)} is missing from dataset")
+
+    return "Missing Identifier"
+
 
 def display_dicom_collection(datasets: Iterable[Dataset]):
   """Provides a method to transform a collection of dicom datasets into
