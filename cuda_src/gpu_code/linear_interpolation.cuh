@@ -68,7 +68,6 @@ namespace INTERPOLATION {
 }
 
 
-
 template<typename T>
 dicomNodeError_t gpu_interpolation_linear(
   const Texture<3, T>* device_texture,

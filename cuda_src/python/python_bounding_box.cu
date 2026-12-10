@@ -1,8 +1,9 @@
+#include<tuple>
 
 #include"../gpu_code/dicom_node_gpu.cuh"
 #include"utilities.cuh"
 
-#include<tuple>
+#include "python_bounding_box.cuh"
 
 template<typename T,  uint8_t CHUNK>
 std::tuple<dicomNodeError_t, pybind11::list> bounding_box(python_array<T>& arr){
@@ -19,7 +20,7 @@ std::tuple<dicomNodeError_t, pybind11::list> bounding_box(python_array<T>& arr){
   const size_t buffer_size = items;
   BoundingBox_3D out;
   Extent<3> space(
-    buffer.shape[2], buffer.shape[1], buffer.shape[0]
+    buffer.shape[0], buffer.shape[1], buffer.shape[2]
   );
 
   dicomNodeError_t error = reduce<1, BoundingBoxOP_3D<T>, T, BoundingBox_3D, Extent<3>>(

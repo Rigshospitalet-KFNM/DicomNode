@@ -10,33 +10,39 @@
 #include"../gpu_code/linear_interpolation.cuh"
 #include"utilities.cuh"
 
+#include"python_interpolation.cuh"
+
 using basis_t = pybind11::array_t<f32>;
 
 template<typename T>
 std::tuple<dicomNodeError_t, python_array<T>> interpolate_linear_templated(
-  const pybind11::object& image,
+  const pybind11::object& py_image,
   const pybind11::object& new_space,
   const pybind11::object& py_extent
 ){
-  Space<3> destination_space;
-  dicomNodeError_t error = load_space(&destination_space, new_space);
-  if (error){
-    return {error , python_array<T>(1)};
-  }
-
   Extent<3> extent;
-  error = load_extent<3>(extent, py_extent);
-  if (error){
-    return {error , python_array<T>(1)};
-  }
+  Space<3> destination_space;
+  Image<3,T> in_image{};
 
-  const size_t out_image_size = get_image_size<T>(new_space);
+  Texture<3, T> *device_texture = nullptr;
+  T* device_out_image = nullptr;
 
-  if(!out_image_size){
-    return {dicomNodeError_t::INPUT_TYPE_ERROR, python_array<T>(1)};
-  }
-  const size_t out_image_elements = out_image_size / sizeof(T);
+  auto error_function = [&](const dicomNodeError_t& causing_error){
+    print_error(causing_error);
+    free_texture<T>(&device_texture);
+    free_device_memory(&device_out_image);
+  };
 
+  DicomNodeRunner runner{error_function};
+
+  runner | [&]() {
+    return load_space(&destination_space, new_space);
+  } | [&]() {
+    return load_extent<3>(extent, py_extent);
+  };
+
+  const size_t out_image_size = extent.elements() * sizeof(T);
+  const size_t out_image_elements = extent.elements();
 
   const size_t shape[3] = {
     extent.z(),
@@ -49,47 +55,33 @@ std::tuple<dicomNodeError_t, python_array<T>> interpolate_linear_templated(
     sizeof(T)
   };
 
-  Image<3, T> out_image{
+  pybind11::array_t<T> out_array(shape, strides);
+  const pybind11::buffer_info out_buffer = out_array.request(true);
+
+  Image<3, T> out_image {
     .space = destination_space,
-    .volume = {
-      .m_extent = extent,
+    .volume = Volume<3, T>{
+      .m_extent=extent
     }
   };
 
-  pybind11::array_t<T> out_array(shape, strides);
-  pybind11::buffer_info out_buffer = out_array.request(true);
-
-  Texture<3, T> *device_texture = nullptr;
-  T* device_out_image = nullptr;
-
-  auto error_function = [&](const dicomNodeError_t& causing_error){
-    print_error(causing_error);
-    free_texture<T>(&device_texture);
-    free_device_memory(&device_out_image);
-  };
-
-  DicomNodeRunner runner{error_function};
   runner
-    | [&](){ return check_buffer_pointers(std::cref(out_buffer), out_image_elements);}
-    | [&](){ return cudaMalloc(&device_texture, sizeof(Texture<3, T>)); }
-    | [&](){
-      return load_texture_from_python_image<T>(
-        device_texture,
-        image
-      );
+    | [&](){ return check_buffer_pointers(out_buffer, out_image_elements);}
+    | [&]() {
+      return load_image(&in_image, py_image);
     }
     | [&](){
       return cudaMalloc(&device_out_image, out_image_size);}
-    | [&](){ return gpu_interpolation_linear<T>(
-      device_texture,
-      out_image,
+    | [&](){ return gpu_interpolation_linear_intermediate<T>(
+    in_image,
+      out_image, // So this is fucking wierd that we don't use the data pointer
       device_out_image
     );}
     | [&](){
       return cudaMemcpy(out_buffer.ptr, device_out_image, out_image_size, cudaMemcpyDefault);
     }
     | [&](){
-      return free_texture<T>(&device_texture);}
+      return free_image<T>(&in_image);}
     | [&](){
       free_device_memory(&device_out_image);
       return dicomNodeError_t::SUCCESS;
@@ -135,8 +127,7 @@ std::tuple<dicomNodeError_t, python_array<T>> interpolate_linear_templated_image
   };
 
   pybind11::array_t<T> out_array(shape, strides);
-  pybind11::buffer_info out_buffer = out_array.request(true);
-
+  const pybind11::buffer_info out_buffer = out_array.request(true);
 
   Image<3, T> host_image;
   Image<3, T> out_image {
@@ -145,7 +136,6 @@ std::tuple<dicomNodeError_t, python_array<T>> interpolate_linear_templated_image
       .m_extent=extent
     }
   };
-
 
   auto error_function = [&]([[maybe_unused]] dicomNodeError_t _){
     std::cout << "Error Trigger!\n";
@@ -245,7 +235,6 @@ std::tuple<dicomNodeError_t, pybind11::array> interpolate_linear_image(
   const std::string error_message = "Unsupported dtype:" + dtype;
   throw std::runtime_error(error_message);
 }
-
 
 void apply_interpolation_module(pybind11::module& m){
   pybind11::module sub_module = m.def_submodule(

@@ -64,7 +64,7 @@ template<typename T>
 class BoundingBoxOP_3D {
   public:
   static __device__ __host__ BoundingBox_3D apply(const BoundingBox_3D& a,
-                                                  const BoundingBox_3D& b) noexcept{
+                                                  const BoundingBox_3D& b) noexcept {
     return BoundingBox_3D(
       (uint16_t)min(a.x_min,b.x_min),
       (uint16_t)max(a.x_max,b.x_max),
