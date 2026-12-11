@@ -156,7 +156,7 @@ DOCS_REQUIRES = ["myst_parser", "sphinx-rtd-theme"]
 PROFILE_REQUIRES = ["viztracer"]
 
 setup(name='dicomnode',
-    version="0.0.43",
+    version="0.0.44",
     description='A library for building processing SCUs',
     author='Christoffer Vilstrup Jensen',
     author_email='christoffer.vilstrup.jensen@regionh.dk',

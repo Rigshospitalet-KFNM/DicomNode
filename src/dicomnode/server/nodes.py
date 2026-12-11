@@ -748,7 +748,6 @@ class DaemonPipeline(AbstractPipeline):
     self.running = False
     return super().close()
 
-
 __all__ = (
   "AbstractPipeline",
   "AbstractQueuedPipeline",
