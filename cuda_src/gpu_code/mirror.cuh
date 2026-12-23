@@ -264,7 +264,8 @@ __host__ dicomNodeError_t mirror_in_place(T* data_in, const Extent<3>& space){
   T* device_data_out = nullptr;
   const size_t elements = space.elements();
 
-  auto error_function = [&]([[maybe_unused]] dicomNodeError_t error){
+  auto error_function = [&](const dicomNodeError_t error){
+    print_error(error);
     free_device_memory(&device_data_in, &device_data_out);
   };
 

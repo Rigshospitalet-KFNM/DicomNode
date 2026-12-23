@@ -1,7 +1,14 @@
 #pragma once
 
+#include "../gpu_code/bounding_box.cuh"
 # include "../gpu_code/core/core.cuh"
 
+
+constexpr static SquareMatrix<3> identity{
+  1.0f, 0.0f, 0.0f,
+  0.0f, 1.0f, 0.0f,
+  0.0f, 0.0f, 1.0f
+};
 
 
 template <typename T, u64 length>
@@ -127,3 +134,16 @@ public:
     return *this;
   }
 };
+
+template<typename T>
+BoundingBox_3D extract_cube(const Volume<3, T>& volume) {
+  BoundingBox_3D out;
+  dicomNodeError_t error = reduce<1, BoundingBoxOP_3D<T>, T, BoundingBox_3D, Extent<3>>(
+    (T*)volume.data,
+    volume.m_extent.elements(),
+    &out,
+    volume.m_extent
+  );
+
+  return out;
+}

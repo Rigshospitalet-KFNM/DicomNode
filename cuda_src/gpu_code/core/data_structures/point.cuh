@@ -5,7 +5,7 @@
 #include<cuda/std/utility>
 
 /**
- * @brief A point in a N-dimensional Space
+ * @brief A point in an N-dimensional Space
  *
  * @tparam DIMENSIONS - The number of dimensions in the point.
  */
@@ -29,6 +29,16 @@ struct Point final {
     static_assert(sizeof...(args) == DIMENSIONS);
   }
 
+  constexpr Point<DIMENSIONS>(const Point&) noexcept = default;
+  constexpr Point<DIMENSIONS>& operator=(const Point& other) noexcept = default;
+
+  constexpr __host__ __device__ volatile Point<DIMENSIONS>& operator=(const Point& other) volatile {
+    for (u8 i = 0; i < DIMENSIONS; i++) {
+      points[i] = other[i];
+    }
+    return *this;
+  }
+
   template<typename T>
   constexpr __device__ __host__ f32& operator[](const T& i) noexcept {
     return points[i];
@@ -36,6 +46,11 @@ struct Point final {
 
   template<typename T>
   constexpr __device__ __host__ volatile f32& operator[](const T& i) volatile {
+    return points[i];
+  }
+
+  template<typename T>
+   __device__ __host__ const volatile f32& operator[](const T& i) volatile const noexcept  {
     return points[i];
   }
 

@@ -1,7 +1,6 @@
 #pragma once
 
 #include<stdint.h>
-
 #include<assert.h>
 
 #include"core/core.cuh"
@@ -51,10 +50,11 @@ class FlagOp {
   public:
     static __host__ __device__ inline FlagVal<T, OP> identity() {return FlagVal<T, OP>(STATUS_AGGREGATE, OP::identity());}
     static __host__ __device__ inline bool equals(const FlagVal<T, OP> a, const FlagVal<T, OP> b){
-      return OP::equals(a.val, b.val) && a.flag == b.flag;
+      return a.flag == b.flag && OP::equals(a.val, b.val);
     }
 
-    static __host__ __device__ inline FlagVal<T, OP> map_to(T in, int64_t index, Flag flag) {
+    static __host__ __device__ inline FlagVal<T, OP>
+    map_to(T in, [[maybe_unused]] int64_t index, Flag flag) {
       return FlagVal<T, OP>(flag, in);
     }
 
@@ -206,7 +206,7 @@ __global__ void scan_kernel(T_IN* src,
                              uint32_t* counter,
                              Args... args
                            ){
-  // So this kernel is boarderline
+  // So this kernel is borderline
 
   // We are reusing the space as once it's boardcast, we not longer need the space
   extern __shared__ char shared_memory[];
@@ -228,7 +228,9 @@ __global__ void scan_kernel(T_IN* src,
   __threadfence();
   __syncthreads();
 
-  {
+
+  { // These scope are used lighten register load on the kernel
+    //- I've no idea why the compiler doesn't free them
     const size_t global_offset = blockId * blockDim.x * CHUNK;
 
     map_into_shared_memory<CHUNK, OP,T_IN, T_OUT, Args...>(shared_input, src, N, global_offset, args...);
@@ -487,7 +489,6 @@ __global__ void reduce_kernel_no_src(
 
   {
     const size_t global_offset = blockId * blockDim.x * CHUNK;
-
     map_into_shared_memory_no_mem<CHUNK, OP, T_OUT, Args...>(shared_input, N, global_offset, args...);
   } // Remove the Global offset register
 
@@ -516,7 +517,6 @@ __global__ void reduce_kernel_no_src(
     }
   }
   __syncthreads();
-
 
   // Publish the result
   if(threadIdx.x == blockDim.x - 1){
@@ -658,7 +658,7 @@ dicomNodeError_t scan(const T_IN* data, const size_t data_size, T_OUT* output, c
  * @param args
  * @return requires
  */
-template<uint8_t chunk, typename OP, typename T_IN, typename T_OUT, typename... Args>
+template<uint8_t CHUNK, typename OP, typename T_IN, typename T_OUT, typename... Args>
   requires MappingBinaryOperator<OP, T_IN, T_OUT, Args...>
 dicomNodeError_t reduce(const T_IN* data, const size_t data_size, T_OUT* output, const Args... args){
   T_IN*     device_in = nullptr;
@@ -668,8 +668,8 @@ dicomNodeError_t reduce(const T_IN* data, const size_t data_size, T_OUT* output,
   T_OUT*    device_prefixes = nullptr;
   uint32_t* device_counter = nullptr;
 
-  const size_t shared_memory_size = std::max(chunk * sizeof(T_OUT) * SCAN_BLOCK_SIZE, SCAN_BLOCK_SIZE * sizeof(FlagVal<T_OUT, OP>));
-  const dim3 grid = get_grid<chunk>(data_size, SCAN_BLOCK_SIZE);
+  const size_t shared_memory_size = std::max(CHUNK * sizeof(T_OUT) * SCAN_BLOCK_SIZE, SCAN_BLOCK_SIZE * sizeof(FlagVal<T_OUT, OP>));
+  const dim3 grid = get_grid<CHUNK>(data_size, SCAN_BLOCK_SIZE);
 
   auto error_function = [&]([[maybe_unused]] const dicomNodeError_t& error){
     free_device_memory(&device_in, &device_out, &device_flags, &device_aggregates,
@@ -688,7 +688,7 @@ dicomNodeError_t reduce(const T_IN* data, const size_t data_size, T_OUT* output,
     | [&](){ return cudaMemcpy(device_in, data, sizeof(T_IN) * data_size, cudaMemcpyDefault);}
     | [&](){ return cudaMemset(device_counter, 0, sizeof(uint32_t));}
     | [&](){
-      reduce_kernel<chunk, OP, T_IN, T_OUT, Args...>
+      reduce_kernel<CHUNK, OP, T_IN, T_OUT, Args...>
               <<<grid, SCAN_BLOCK_SIZE, shared_memory_size>>>(
                 device_in, device_out, data_size, device_flags, device_aggregates, device_prefixes, device_counter, args...
               );
@@ -715,8 +715,13 @@ dicomNodeError_t reduce_no_mem(const size_t data_size, T_OUT* output, const Args
   const dim3 grid = get_grid<chunk>(data_size, SCAN_BLOCK_SIZE);
 
   auto error_function = [&]([[maybe_unused]] dicomNodeError_t error){
-    free_device_memory(&device_out, &device_flags, &device_aggregates,
-                       &device_prefixes, &device_counter);
+    free_device_memory(
+      &device_out,
+      &device_flags,
+      &device_aggregates,
+      &device_prefixes,
+      &device_counter
+    );
   };
 
   DicomNodeRunner runner{error_function};

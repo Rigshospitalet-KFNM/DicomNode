@@ -31,9 +31,9 @@ int py_mirror(python_array<T> arr){
     arr_buffer.shape[2]
   );
 
-  dicomNodeError_t error = mirror_in_place<OP, T>((T*)arr_buffer.ptr, extent);
+  const dicomNodeError_t error = mirror_in_place<OP, T>((T*)arr_buffer.ptr, extent);
 
-  return (int)error;
+  return static_cast<int>(error);
 }
 
 void apply_mirror_module(pybind11::module& m){

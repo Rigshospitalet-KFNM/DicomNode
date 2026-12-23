@@ -370,7 +370,7 @@ TEST(INTERPOLATION, Manual_interpolation){
   error = cudaMalloc(&coords, sizeof(float3) * threads);
   EXPECT_EQ(error, cudaSuccess);
 
-  manual_interpolation<<<1, {out_x, out_y, out_z}>>>(texObj, out, coords);
+  manual_interpolation<<<1, dim3{out_x, out_y, out_z}>>>(texObj, out, coords);
 
   float out_calced[threads];
   cuda_error = cudaMemcpy(out_calced, out, threads * sizeof(float), cudaMemcpyDefault);

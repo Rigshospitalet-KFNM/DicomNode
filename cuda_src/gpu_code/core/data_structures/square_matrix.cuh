@@ -5,25 +5,29 @@
 
 template<u8 DIMENSIONS>
 struct SquareMatrix final {
-  float points[DIMENSIONS * DIMENSIONS]{};
+  // This class assumes the DIMENSION are small, and can live on the stack.
+  static_assert(DIMENSIONS < 16);
 
-  static constexpr __device__ __host__ uint32_t idx(const i32 row, const i32 col){
+  float points[DIMENSIONS * DIMENSIONS]{};
+  // Cannot convert to a cuda::std::array due to no volatile [] operator cuda::std::array
+
+  static constexpr __device__ __host__ u32 idx(const i32 row, const i32 col) noexcept {
     return row * DIMENSIONS + col;
   }
 
-  __host__ __device__ f32& operator[](const i32 i){
+  __host__ __device__ f32& operator[](const i32 i) noexcept {
     return points[i];
   }
 
-  __host__ __device__ f32& operator[](const u32 i){
+  __host__ __device__ f32& operator[](const u32 i) noexcept {
     return points[i];
   }
 
-  __device__ volatile f32& operator[](const i32 i) volatile {
+  __device__ volatile f32& operator[](const i32 i) volatile noexcept {
     return points[i];
   }
 
-  __device__ volatile f32& operator[](const u32 i) volatile {
+  __device__ volatile f32& operator[](const u32 i) volatile noexcept {
     return points[i];
   }
 
@@ -66,6 +70,16 @@ struct SquareMatrix final {
           res[idx(i,j)] += points[idx(i,k)] * other[idx(k,j)];
         }
       }
+    }
+
+    return res;
+  }
+
+  [[nodiscard]] constexpr __device__ __host__ SquareMatrix<DIMENSIONS> operator-(const SquareMatrix& other) const noexcept {
+    SquareMatrix<DIMENSIONS> res{};
+
+    for (u32 i = 0; i < DIMENSIONS * DIMENSIONS; ++i) {
+      res.points[i] = this->points[i] - other.points[i];
     }
 
     return res;

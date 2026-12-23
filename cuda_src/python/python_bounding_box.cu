@@ -12,22 +12,20 @@ std::tuple<dicomNodeError_t, pybind11::list> bounding_box(python_array<T>& arr){
     throw std::runtime_error("This function requires 3 dimensional input!");
   }
 
-  const ssize_t items = buffer.size;
-  if(items < 1){
+  if(buffer.size < 1){
     throw std::runtime_error("Invalid number of values in buffer");
   }
 
-  const size_t buffer_size = items;
-  BoundingBox_3D out;
-  Extent<3> space(
+  const Extent<3> extent(
     buffer.shape[0], buffer.shape[1], buffer.shape[2]
   );
+  BoundingBox_3D out;
 
   dicomNodeError_t error = reduce<1, BoundingBoxOP_3D<T>, T, BoundingBox_3D, Extent<3>>(
     (T*)buffer.ptr,
-    buffer_size,
+    extent.elements(),
     &out,
-    space
+    extent
   );
 
   pybind11::list returnList(6);

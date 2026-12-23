@@ -11,8 +11,7 @@
 
 #include <gtest/gtest.h>
 
-#include "test_helper.cuh"
-
+#include "../python/utilities.cuh"
 
 constexpr u64 x = 8;
 constexpr u64 y = 8;
@@ -20,7 +19,7 @@ constexpr u64 z = 8;
 
 constexpr u64 elements = x * y * z;
 // This is just a 3x3x3 cube at 2 different indexes.
-// I should create some functions for easy array creation, but i'm feeling that i'm missing c++23/c++26 features :(
+// I should create some functions for easy array creation, but I'm feeling that I'm missing c++23/c++26 features :(
 
 constexpr Extent<3> extent8{8,8,8};
 constexpr Extent<3> extent64{64,64,64};
@@ -439,6 +438,121 @@ TEST(REGISTRATION, CENTER_OF_GRAVITY_MOVES_A_CUBE) {
   cudaFree(volume_2.data);
 }
 
+TEST(REGISTRATION, COST_BETWEEN_SPACE_OFFSET_IS_0) {
+  constexpr static cuda::std::array<f32, extent8.elements()> source_data = ([]() {
+    auto arr = create_blank_array<f32, extent8.elements()>();
+
+    apply_bound(arr, extent8, {
+      .bounds = {
+        5, 7,
+        5, 7,
+        5, 7
+      },
+      .value = 5.0,
+    });
+
+    return arr;
+  })();
+
+  constexpr static cuda::std::array<f32, extent8.elements()> target_data = ([]() {
+    auto arr = create_blank_array<f32, extent8.elements()>();
+
+    apply_bound(arr, extent8, {
+      .bounds = {
+        2, 4,
+        2, 4,
+        2, 4
+      },
+      .value = 5.0,
+    });
+
+    return arr;
+  })();
+
+
+  Image<3, f32> source_image{
+    .space={
+      .starting_point = {0.0,0.0,0.0},
+      .basis = identity,
+      .inverted_basis = identity
+    },
+    .volume={
+      .m_extent = extent8,
+      .default_value = 0.0f
+    }
+  };
+  Image<3, f32> target_image{
+    .space={
+      .starting_point = {3.0,3.0,3.0},
+      .basis = identity,
+      .inverted_basis = identity
+    },
+    .volume={
+      .m_extent = extent8,
+      .default_value = 0.0f
+  }};
+
+  Volume<3, f32> tmp_volume{
+    .m_extent = extent8,
+    .default_value = 0.0f
+  };
+
+  Volume<3, f32>* device_source_volume = nullptr;
+  Volume<3, f32>* device_tmp_volume = nullptr;
+
+  DicomNodeRunner runner;
+
+  REGISTRATION::ImageTranslation translation;
+
+  f32 cost = cuda::std::numeric_limits<f32>::max();
+
+  runner | [&]() {
+    return cudaMalloc(&source_image.data(), source_image.size());
+  } | [&]() {
+    return cudaMalloc(&target_image.data(), target_image.size());
+  } | [&]() {
+    return cudaMalloc(&tmp_volume.data, tmp_volume.size());
+  }| [&]() {
+    return cudaMalloc(&device_source_volume, sizeof(Volume<3,f32>));
+  } | [&]() {
+    return cudaMalloc(&device_tmp_volume, sizeof(Volume<3,f32>));
+  } | [&]() {
+    return cudaMemcpy(source_image.data(), source_data.data(), source_image.size(), cudaMemcpyDefault);
+  } | [&]() {
+    return cudaMemcpy(target_image.data(), target_data.data(), source_image.size(), cudaMemcpyDefault);
+  }| [&]() {
+    return cudaMemcpy(device_source_volume, &source_image.volume, sizeof(Volume<3, f32>), cudaMemcpyDefault);
+  } | [&]() {
+    return cudaMemcpy(device_tmp_volume, &tmp_volume, sizeof(Volume<3, f32>), cudaMemcpyDefault);
+  } | [&]() {
+    return REGISTRATION::interpolate_for_registration(
+      runner,
+      target_image,
+      translation,
+      Point<3>{6.0f,6.0f,6.0f},
+      source_image,
+      tmp_volume
+    );
+  } | [&]() {
+    return REGISTRATION::volume_difference_device(
+      runner,
+      extent8.elements(),
+      device_source_volume,
+      device_tmp_volume,
+      cost
+    );
+  } | [&]() {
+    return free_image(&source_image);
+  } | [&]() {
+    return free_image(&target_image);
+  } | [&]() {
+    return free_volume(&tmp_volume);
+  };
+
+  EXPECT_NEAR(cost, 0.0f, 1e-6);
+
+}
+
 TEST(REGISTRATION, INTERPOLATING_IDENTITY_TRANSLATION_IDENTITY_SPACE) {
   Image<3, f32> source_image{
     .space=image_space,
@@ -464,6 +578,7 @@ TEST(REGISTRATION, INTERPOLATING_IDENTITY_TRANSLATION_IDENTITY_SPACE) {
     runner,
     source_image,
     {},
+    {2,2,2},
     target_image,
     target_image.volume
   );
@@ -522,6 +637,7 @@ TEST(REGISTRATION, REGISTATION_X_TRANSLATION) {
     { // I think I should make some test cases, that highlight XYZ and ZYX difference
       .translations = { 1, 0, 0 }
     },
+    Point<3>{2,2,2},
     image_2,
     out_volume
   );
@@ -589,11 +705,13 @@ TEST(REGISTRATION, INTERPOLATING_FOR_REGISTRATION_TRANSLATION) {
 
   Image<3, f32> image_source{
       .space = image_space,
-      .volume = {.m_extent = extent64, .default_value = 0.0f}};
+      .volume = {.m_extent = extent64, .default_value = 0.0f}
+  };
 
   Image<3, f32> interpolated_image{
       .space = image_space,
-      .volume = {.m_extent = extent64, .default_value = 0.0f}};
+      .volume = {.m_extent = extent64, .default_value = 0.0f}
+  };
 
   cudaMallocManaged(&image_source.data(), image_source.size());
   cudaMallocManaged(&interpolated_image.data(), interpolated_image.size());
@@ -608,6 +726,7 @@ TEST(REGISTRATION, INTERPOLATING_FOR_REGISTRATION_TRANSLATION) {
     { // I think I should make some test cases, that highlight XYZ and ZYX difference
       .translations = { 29, 29, 29 }
     },
+    Point<3>{15.0f,15.0f,15.0f},
     interpolated_image,
     interpolated_image.volume
   );
@@ -727,16 +846,25 @@ TEST(REGISTRATION, DATA_BLOCK_IS_DIFERENT_THAN_0) {
   };
 
   f32 cost = cuda::std::numeric_limits<f32>::max();
+  runner | [&]() {
+    return REGISTRATION::interpolate_for_registration(
+        runner,
+        target_image,
+        {},
+        Point<3>{3.0f,3.0f,3.0f},
+        source_image,
+        temp_volume
+    );
+  } | [&]() {
+    return REGISTRATION::volume_difference_device(
+      runner,
+      temp_volume.elements(),
+      device_source_volume,
+      device_temp_volume,
+      cost
+    );
+  };
 
-  REGISTRATION::cost_function<f32>(
-    runner,
-    source_image,
-    target_image, temp_volume,
-    device_source_volume,
-    device_temp_volume,
-    REGISTRATION::OptimizerParam<f32> {},
-  cost
-  );
 
   EXPECT_EQ(runner.error(), SUCCESS);
 
@@ -823,16 +951,24 @@ TEST(REGISTRATION, DATA_BLOCK_TRANSLATION) {
 
   f32 cost = cuda::std::numeric_limits<f32>::max();
 
-  REGISTRATION::cost_function<f32>(
-    runner,
-    source_image,
-    target_image,
-    temp_volume,
-    device_source_volume,
-    device_temp_volume,
-    REGISTRATION::OptimizerParam<f32> {},
-  cost
-  );
+  runner | [&]() {
+    return REGISTRATION::interpolate_for_registration(
+        runner,
+        target_image,
+        {},
+        Point<3>{2.0,2.0,2.0},
+        source_image,
+        temp_volume
+    );
+  } | [&]() {
+    return REGISTRATION::volume_difference_device(
+      runner,
+      temp_volume.elements(),
+      device_source_volume,
+      device_temp_volume,
+      cost
+    );
+  };
 
   EXPECT_EQ(runner.error(), SUCCESS);
 
@@ -840,23 +976,20 @@ TEST(REGISTRATION, DATA_BLOCK_TRANSLATION) {
 
   cudaFree(device_source_volume);
   cudaFree(device_temp_volume);
-  cudaFree(source_volume.data);
-  cudaFree(target_volume.data);
-  cudaFree(temp_volume.data);
-}
+   cudaFree(source_volume.data);
+   cudaFree(target_volume.data);
+   cudaFree(temp_volume.data);
+ }
 
 TEST(REGISTRATION, centering_space) {
-  constexpr Point<3> s{100.0f,100.0f,100.0f};
-
-
-  SquareMatrix<3> basis = {
+  constexpr SquareMatrix<3> basis = {
     1.0f, 0.0f, 6.0f,
     1.0f, 2.0f, -0.5f,
     0.0f, 3.0f, 1.0f
   };
 
   Space<3> space {
-    .starting_point = s,
+    .starting_point = Point<3>{100.0f,100.0f,100.0f},
     .basis = basis,
     .inverted_basis = basis.inverse(),
   };
@@ -874,7 +1007,7 @@ TEST(REGISTRATION, centering_space_with_reset) {
   constexpr Point<3> s{100.0f,100.0f,100.0f};
   constexpr Extent<3> e{512,512,512};
 
-  SquareMatrix<3> basis = {
+  constexpr SquareMatrix<3> basis = {
     1.0f, 0.0f, 6.0f,
     1.0f, 2.0f, -0.5f,
     0.0f, 3.0f, 1.0f
@@ -959,8 +1092,10 @@ TEST(REGISTRATION, OPTIMIZER_CAN_OPTIMIZE_WITH_TRANSLATION) {
     runner | [&]() {
 
       return REGISTRATION::interpolate_for_registration(
+        runner,
         target_image,
         params.affine,
+        Point<3>{2.0f,2.0f,2.0f},
         source_image,
       temp_volume
       );
@@ -974,7 +1109,7 @@ TEST(REGISTRATION, OPTIMIZER_CAN_OPTIMIZE_WITH_TRANSLATION) {
     return cost;
   };
 
-  REGISTRATION::Optimizer<f32> optimizer(cost_function);
+  REGISTRATION::Optimizer<f32> optimizer({},cost_function);
 
   EXPECT_FLOAT_EQ(optimizer.best_params.cost, 30.0f);
 
@@ -1066,16 +1201,8 @@ TEST(REGISTRATION, REGISTRATION_FULL_EXAMPLE_TRANSLATION_ONLY) {
 
   constexpr static Space<3> space {
     .starting_point = Point<3>{1.0f,1.0f, 1.0f},
-    .basis = {
-      1.0f,0.0f,0.0f,
-      0.0f,1.0f,0.0f,
-      0.0f,0.0f,1.0f
-    },
-    .inverted_basis = {
-      1.0f,0.0f,0.0f,
-      0.0f,1.0f,0.0f,
-      0.0f,0.0f,1.0f
-    },
+    .basis = identity,
+    .inverted_basis = identity,
   };
 
   const Image<3, f32> source_image = {
@@ -1088,12 +1215,14 @@ TEST(REGISTRATION, REGISTRATION_FULL_EXAMPLE_TRANSLATION_ONLY) {
     target_volume
   };
 
-  const auto cost_function = [&](REGISTRATION::OptimizerParam<f32>& params) -> f32 {
+  const auto cost_function = [&](const REGISTRATION::OptimizerParam<f32>& params) -> f32 {
     f32 cost = cuda::std::numeric_limits<f32>::max();
     runner | [&]() {
       return REGISTRATION::interpolate_for_registration(
+        runner,
         target_image,
         params.affine,
+        Point<3>{40,40,40},
         source_image,
       temp_volume
       );
@@ -1107,14 +1236,14 @@ TEST(REGISTRATION, REGISTRATION_FULL_EXAMPLE_TRANSLATION_ONLY) {
     return cost;
   };
 
-  REGISTRATION::Optimizer<f32> optimizer(cost_function);
+  REGISTRATION::Optimizer<f32> optimizer({},cost_function);
 
   while (runner.error() == SUCCESS && optimizer.should_continue()) {
     optimizer.optimize(cost_function);
   }
 
   EXPECT_LT(optimizer.iterations, optimizer.max_iterations);
-  EXPECT_EQ(optimizer.cost(), 0.0f);
+  EXPECT_LE(optimizer.cost(), 1.0e-05);
 
   cudaFree(device_source_volume);
   cudaFree(device_temp_volume);
@@ -1122,3 +1251,314 @@ TEST(REGISTRATION, REGISTRATION_FULL_EXAMPLE_TRANSLATION_ONLY) {
   cudaFree(target_volume.data);
   cudaFree(temp_volume.data);
 }
+
+TEST(REGISTRATION, INTERPOLATION_SCALING_DOWN) {
+  const auto source_data_ptr = std::make_unique<cuda::std::array<f32, extent64.elements()>>();
+  auto& source_data = *source_data_ptr;
+
+  apply_bound(source_data, extent64, ArrayDataBlock<f32, 3>{
+     .bounds=cuda::std::array{
+      Bound{24, 40},
+      Bound{24, 40},
+      Bound{24, 40}
+    }, .value = 1.0f}
+  );
+  auto target_data = create_blank_array<f32, extent64.elements()>();
+  apply_bound(target_data, extent64, ArrayDataBlock<f32, 3>{
+  .bounds=cuda::std::array{
+    Bound{16, 48},
+    Bound{16, 48},
+    Bound{16, 48}
+  }, .value = 1.0f});
+
+
+  Volume<3, f32> source_volume = {
+    .m_extent = extent64,
+    .default_value = 0.0f
+  };
+
+  Volume<3, f32> target_volume = {
+    .m_extent = extent64,
+    .default_value = 0.0f
+  };
+
+  Volume<3, f32> temp_volume = {
+    .m_extent = extent64,
+    .default_value = 0.0f
+  };
+
+  Volume<3, f32>* device_source_volume = nullptr;
+  Volume<3, f32>* device_temp_volume = nullptr;
+
+  constexpr auto volume_size = sizeof(Volume<3, f32>);
+
+  DicomNodeRunner runner;
+
+  runner |
+    [&]() {
+      return cudaMalloc(&source_volume.data, source_volume.size());
+    } | [&]() {
+      return cudaMalloc(&target_volume.data, target_volume.size());
+    } | [&]() {
+      return cudaMalloc(&temp_volume.data, temp_volume.size());
+    } | [&]() {
+      return cudaMalloc(&device_source_volume, volume_size);
+    } | [&]() {
+      return cudaMalloc(&device_temp_volume, volume_size);
+    } | [&]() {
+      return cudaMemcpy(source_volume.data, source_data.data(), source_volume.size(), cudaMemcpyDefault);
+    } | [&]() {
+      return cudaMemcpy(target_volume.data, target_data.data(), target_volume.size(), cudaMemcpyDefault);
+    } | [&](){
+      return cudaMemcpy(device_source_volume, &source_volume, volume_size, cudaMemcpyDefault);
+    } | [&](){
+      return cudaMemcpy(device_temp_volume, &temp_volume, volume_size, cudaMemcpyDefault);
+    };
+
+  constexpr static Space<3> source_space {
+    .starting_point = Point<3>{-25.0f,-25.0f, -25.0f},
+    .basis = identity,
+    .inverted_basis = identity,
+  };
+
+  constexpr static Space<3> target_space {
+    .starting_point = Point<3>{-25.0f,-25.0f,-25.0f},
+    .basis = identity,
+    .inverted_basis = identity,
+  };
+
+  const Image<3, f32> source_image = {
+    source_space,
+    source_volume
+  };
+
+  const Image<3, f32> target_image = {
+    target_space,
+    target_volume
+  };
+
+  constexpr REGISTRATION::ImageTranslation affine{
+    .scale = 0.5f
+  };
+
+  f32 cost = cuda::std::numeric_limits<f32>::max();
+  runner | [&]() {
+    return REGISTRATION::interpolate_for_registration(
+      runner,
+      target_image,
+      affine,
+      {32.0f,32.0f,32.0f},
+      source_image,
+    temp_volume
+    );
+  } | [&](){return REGISTRATION::volume_difference_device(
+    extent64.elements(),
+    device_source_volume,
+    device_temp_volume,
+    cost
+  );};
+
+  EXPECT_FLOAT_EQ(cost, 0.0f);
+
+  cudaFree(device_source_volume);
+  cudaFree(device_temp_volume);
+  cudaFree(source_volume.data);
+  cudaFree(target_volume.data);
+  cudaFree(temp_volume.data);
+}
+
+TEST(REGISTRATION, REGISTRATION_SCALING_DOWN) {
+  const auto source_data_ptr = std::make_unique<cuda::std::array<f32, extent64.elements()>>();
+  auto& source_data = *source_data_ptr;
+
+  /* So I kinda want to */
+
+  apply_bound(source_data, extent64, ArrayDataBlock<f32, 3>{
+     .bounds=cuda::std::array{
+      Bound{25, 35},
+      Bound{25, 35},
+      Bound{25, 35}
+    }, .value = 1.0f}
+  );
+  auto target_data = create_blank_array<f32, extent64.elements()>();
+  apply_bound(target_data, extent64, ArrayDataBlock<f32, 3>{
+  .bounds=cuda::std::array{
+    Bound{20, 40},
+    Bound{20, 40},
+    Bound{20, 40}
+  }, .value = 1.0f});
+
+
+  Volume<3, f32> source_volume = {
+    .m_extent = extent64,
+    .default_value = 0.0f
+  };
+
+  Volume<3, f32> target_volume = {
+    .m_extent = extent64,
+    .default_value = 0.0f
+  };
+
+  Volume<3, f32> temp_volume = {
+    .m_extent = extent64,
+    .default_value = 0.0f
+  };
+
+  Volume<3, f32>* device_source_volume = nullptr;
+  Volume<3, f32>* device_temp_volume = nullptr;
+
+  constexpr auto volume_size = sizeof(Volume<3, f32>);
+
+  DicomNodeRunner runner;
+
+  runner |
+    [&]() {
+      return cudaMalloc(&source_volume.data, source_volume.size());
+    } | [&]() {
+      return cudaMalloc(&target_volume.data, target_volume.size());
+    } | [&]() {
+      return cudaMalloc(&temp_volume.data, temp_volume.size());
+    } | [&]() {
+      return cudaMalloc(&device_source_volume, volume_size);
+    } | [&]() {
+      return cudaMalloc(&device_temp_volume, volume_size);
+    } | [&]() {
+      return cudaMemcpy(source_volume.data, source_data.data(), source_volume.size(), cudaMemcpyDefault);
+    } | [&]() {
+      return cudaMemcpy(target_volume.data, target_data.data(), target_volume.size(), cudaMemcpyDefault);
+    } | [&](){
+      return cudaMemcpy(device_source_volume, &source_volume, volume_size, cudaMemcpyDefault);
+    } | [&](){
+      return cudaMemcpy(device_temp_volume, &temp_volume, volume_size, cudaMemcpyDefault);
+    };
+
+  constexpr static Space<3> source_space {
+    .starting_point = Point<3>{-20.0f,-20.0f, -20.0f},
+    .basis = identity,
+    .inverted_basis = identity,
+  };
+
+  constexpr static Space<3> target_space {
+    .starting_point = Point<3>{-20.0f,-20.0f,-20.0f},
+    .basis = identity,
+    .inverted_basis = identity,
+  };
+
+  const Image<3, f32> source_image = {
+    .space = source_space,
+    .volume = source_volume
+  };
+
+  const Image<3, f32> target_image = {
+    .space = target_space,
+    .volume = target_volume
+  };
+
+  const auto cost_function = [&](const REGISTRATION::OptimizerParam<f32>& params) -> f32 {
+    f32 cost = cuda::std::numeric_limits<f32>::max();
+    runner | [&]() {
+      return REGISTRATION::interpolate_for_registration(
+        runner,
+        target_image,
+        params.affine,
+        Point<3>{30.0f,30.0f,30.0f},
+        source_image,
+      temp_volume
+      );
+    } | [&](){return REGISTRATION::volume_difference_device(
+      extent64.elements(),
+      device_source_volume,
+      device_temp_volume,
+      cost
+      );};
+
+    return cost;
+  };
+
+  REGISTRATION::Optimizer<f32> optimizer({}, cost_function);
+
+  while (runner.error() == SUCCESS && optimizer.should_continue()) {
+    optimizer.optimize(cost_function);
+  }
+
+  EXPECT_LT(optimizer.iterations, optimizer.max_iterations);
+  EXPECT_LT(optimizer.cost(), 1.0e-5);
+
+  cudaFree(device_source_volume);
+  cudaFree(device_temp_volume);
+  cudaFree(source_volume.data);
+  cudaFree(target_volume.data);
+  cudaFree(temp_volume.data);
+}
+
+TEST(REGISTRATION, E2E_CENTER_OF_MASS_TAKEN_INTO_ACCOUNT) {
+  const auto source_data_ptr = std::make_unique<cuda::std::array<f32, extent64.elements()>>();
+  auto& source_data = *source_data_ptr;
+
+  /* So I kinda want to */
+  apply_bound(source_data, extent64, ArrayDataBlock<f32, 3>{
+     .bounds=cuda::std::array{
+      Bound{25, 35},
+      Bound{25, 35},
+      Bound{25, 35}
+    }, .value = 1.0f}
+  );
+
+  constexpr static Space<3> source_space {
+    .starting_point = Point<3>{-20.0f,-20.0f, -20.0f},
+    .basis = identity,
+    .inverted_basis = identity,
+  };
+
+  constexpr static Space<3> target_space {
+    .starting_point = Point<3>{120.0f,120.0f,120.0f},
+    .basis = identity,
+    .inverted_basis = identity,
+  };
+
+  Image<3, f32> source_image = {
+    .space = source_space,
+    .volume = {
+      .m_extent = extent64,
+      .default_value = 0.0f
+    }
+  };
+
+  Image<3, f32> target_image = {
+    .space = target_space,
+    .volume = {
+      .m_extent = extent64,
+      .default_value = 0.0f
+    }
+  };
+
+  DicomNodeRunner runner;
+
+  auto [affine] = runner | [&]() noexcept {
+    return cudaMalloc(&source_image.data(), source_image.size());
+  } | [&]() noexcept {
+    return cudaMalloc(&target_image.data(), target_image.size());
+  } | [&]() {
+    return cudaMemcpy(source_image.data(), source_data.data(), source_image.size(), cudaMemcpyDefault);
+  } | [&]() {
+    return cudaMemcpy(target_image.data(), source_data.data(), source_image.size(), cudaMemcpyDefault);
+  } | [&]() {
+    return REGISTRATION::register_to(
+      source_image,
+      target_image
+    );
+  };
+
+  EXPECT_NEAR(affine.matrix[3], -140.0f, 1e-5);
+  EXPECT_NEAR(affine.matrix[7], -140.0f, 1e-5);
+  EXPECT_NEAR(affine.matrix[11], -140.0f, 1e-5);
+
+  runner | [&](){
+    return free_image(&source_image);
+  } | [&]() {
+    return free_image(&target_image);
+  };
+}
+
+
+

@@ -56,12 +56,26 @@ struct GPUAllocation {
 };
 
 template<typename T>
+concept Trivial =
+     std::default_initializable<T>
+  && std::is_trivially_destructible_v<T>;
+
+template<Trivial T>
 struct GPUSpan {
   T* data = nullptr;
   u64 size = 0;
 };
 
+
+/**
+ * @brief Class for allocating and reusing memory -
+ * Sometimes a function will repeatedly call another function that need some
+ * extra memory. Naively calling cudaMalloc / cudaFree for each invocation is
+ * kinda slow. The GPU allocator allows reuse of memory.
+ * The lifetime of each object in
+ */
 class GPUAllocator {
+  // Container for holding previous
   std::vector<GPUAllocation> allocations;
 
 public:
@@ -95,6 +109,19 @@ public:
   }
 };
 
+
+template<typename T>
+struct step_values;  // intentionally undefined
+
+template<std::default_initializable... Args>
+struct step_values<std::tuple<dicomNodeError_t, Args...>> {
+  using type = std::tuple<Args...>;
+};
+
+template<typename F>
+concept ValueStep = std::invocable<F&> &&
+  requires { typename step_values<std::invoke_result_t<F&>>::type; };
+
 class DicomNodeRunner{
   public:
     DicomNodeRunner() : m_error_function(
@@ -125,6 +152,27 @@ class DicomNodeRunner{
     return *this;
   }
 
+  template<ValueStep F>
+  auto operator|(F&& func) {
+    using Result = step_values<std::invoke_result_t<F&>>::type;
+    Result res;
+
+    if (m_error == dicomNodeError_t::SUCCESS) [[likely]] {
+      if (auto func_res = func(); std::get<0>(func_res) != dicomNodeError_t::SUCCESS) [[unlikely]] {
+        m_error = std::get<0>(func_res);
+        m_error_function(std::get<0>(func_res));
+      } else {
+        res = std::apply(
+          [](auto&&, auto&&... rest) {
+            return Result{std::forward<decltype(rest)>(rest)...};
+          }, std::move(func_res)
+        );
+      }
+    }
+
+    return res;
+  }
+
   template<typename F>
     requires std::invocable<F> &&
              std::same_as<std::invoke_result_t<F>, dicomNodeError_t>
@@ -142,7 +190,13 @@ class DicomNodeRunner{
     return m_error;
   }
 
-  template<typename T>
+  /**
+    * @brief Acquire ownership a span of bytes in device memory.
+    * @tparam T type of the data requested.
+    * @param size size of allocation IN BYTES.
+    * @return A continuous section of device memory or a nullptr if failed.
+  */
+  template<Trivial T>
   GPUSpan<T> allocate(u64 size) {
     GPUAllocation alloc;
     alloc.size = size;
@@ -152,17 +206,19 @@ class DicomNodeRunner{
     }
 
     return GPUSpan<T>{
-      .data = (T*)alloc.data,
+      .data = static_cast<T*>(alloc.data),
       .size = size
     };
   }
 
-  template<typename T>
+  template<Trivial T>
   void release(GPUSpan<T> gpu_span) {
+    // Lifetime of all objects in gpu_span.data is considered over
     GPUAllocation alloc{
-      (void*)gpu_span.data,
+      static_cast<void *>(gpu_span.data),
       gpu_span.size
     };
+
 
     allocator.release(alloc);
   }

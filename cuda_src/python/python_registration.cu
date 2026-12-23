@@ -13,19 +13,17 @@ std::tuple<dicomNodeError_t, python_array<f32>> registration(
   pybind11::object& p_source_image
 ){
 
-  python_array<f32> out;
-
   Image<3, f32> source_image;
   Image<3, f32> destination_image;
 
-  DicomNodeRunner runner([&](dicomNodeError_t error){
-    std::cout << "While performing a registration the function encountered error code:" << (u32)error << "\n" ;
+  DicomNodeRunner runner([&](const dicomNodeError_t error){
+    print_error(error);
 
     free_image(&source_image);
     free_image(&destination_image);
   });
 
-  runner
+  auto [affine] = runner
       | [&](){
       return is_instance(p_destination_image, "dicomnode.math.image", "Image");
     } | [&](){
@@ -36,11 +34,17 @@ std::tuple<dicomNodeError_t, python_array<f32>> registration(
       return load_image<f32>(&destination_image, p_destination_image);
     } | [&](){
       return REGISTRATION::register_to<f32>(source_image, destination_image);
-    } | [&](){
+    };
+
+    runner | [&](){
       return free_image(&source_image);
     } | [&](){
       return free_image(&destination_image);
     };
+
+  pybind11::array_t<f32> out(16);
+
+  std::memcpy(affine.matrix.points, out.data(), sizeof(f32) * 16);
 
   return {runner.error(), out};
 }

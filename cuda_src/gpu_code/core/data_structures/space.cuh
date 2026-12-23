@@ -31,14 +31,23 @@ class Space final {
     SquareMatrix<DIMENSIONS> basis;
     SquareMatrix<DIMENSIONS> inverted_basis; // This is just saved to avoid recomputing the inverse every time it's needed
 
-    /** Transforms an index into the point in side
-     *
-     * @param index
-     * @return
-     */
-    constexpr __device__ __host__ Point<DIMENSIONS> at_index(const Index<DIMENSIONS>& index) const {
+  /** Transforms an index into the point in side
+    *
+    * @param index
+    * @return
+    */
+  constexpr __device__ __host__ Point<DIMENSIONS> at_index(const Index<DIMENSIONS>& index) const {
     Point<DIMENSIONS> point{index};
     return point * basis + starting_point;
+  }
+
+  /** Transforms an index into the point in side
+    *
+    * @param index
+    * @return
+    */
+  constexpr __device__ __host__ Point<DIMENSIONS> at_index(const Point<DIMENSIONS>& index_point) const {
+    return index_point * basis + starting_point;
   }
 
   constexpr __device__ __host__ Point<DIMENSIONS> interpolate_point(const Point<DIMENSIONS>& point) const {

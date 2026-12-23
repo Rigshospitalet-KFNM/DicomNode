@@ -6,7 +6,6 @@ from unittest import TestCase, skipIf
 # Third party modules
 import numpy
 
-
 # Dicomnode modules
 from dicomnode.math import CUDA, _bounding_box_cpu, _bounding_box_gpu, bounding_box
 

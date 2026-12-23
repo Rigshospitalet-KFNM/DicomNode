@@ -11,14 +11,10 @@
  */
 #pragma once
 
-
 #include"../declarations.cuh"
 #include"space.cuh"
 #include"volume.cuh"
 
-
-//template<template<uint8_t DIMENSIONS, typename T> typename VOLUME, uint8_t DIMENSIONS, typename T>
-//  requires CVolume<VOLUME, DIMENSIONS, T>
 template<u8 DIMENSIONS,typename T>
 struct Image final {
   static_assert(0 < DIMENSIONS);
