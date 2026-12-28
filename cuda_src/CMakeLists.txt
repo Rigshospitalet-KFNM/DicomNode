@@ -11,6 +11,8 @@ endif()
 
 project(dicomnode_c LANGUAGES CUDA CXX)
 
+message("Building with ${CMAKE_VERSION} - ${CMAKE_BUILD_TYPE}")
+
 find_package(Python COMPONENTS Interpreter Development REQUIRED)
 
 include(FetchContent)

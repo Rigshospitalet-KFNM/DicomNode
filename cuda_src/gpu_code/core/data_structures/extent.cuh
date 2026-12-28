@@ -2,9 +2,6 @@
 
 #include<array>
 
-#include<cuda/std/optional>
-#include <cuda/std/utility>
-
 #include"flat_index.cuh"
 #include"../declarations.cuh"
 #include"../grid.cuh"
@@ -70,7 +67,7 @@ struct Extent final {
     bool in = true;
     #pragma unroll
     for(u8 i = 0; i < DIMENSIONS; i++){
-      in &= 0 <= index[i] && cuda::std::cmp_less(index[i], sizes[DIMENSIONS - (i + 1)]);
+      in &= 0 <= index[i] && static_cast<u32>(index[i]) < sizes[DIMENSIONS - (i + 1)];
     }
 
     return in;

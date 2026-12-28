@@ -1,38 +1,29 @@
 cmake_minimum_required(VERSION 3.24)
 project(dicomnode_c LANGUAGES CXX)
 
-message("Building with ${CMAKE_VERSION}")
+message("Building with ${CMAKE_VERSION} - ${CMAKE_BUILD_TYPE}")
 
 # This is kinda sketch but w/e
 set(CMAKE_MODULE_PATH "${CMAKE_ROOT}/../venv/lib/python3.12/site-packages/pybind11/share/cmake")
 
-
-if(CMAKE_VERSION GREATER_EQUAL "3.28")
-  SET(CMAKE_CXX_SCAN_FOR_MODULES FALSE)
-endif()
-
-include(ProcessorCount)
-
-
-ProcessorCount(NUMBER_OF_PROCESSORS)
-if(NOT NUMBER_OF_PROCESSORS EQUAL 0)
-  message(STATUS "Processors ${NUMBER_OF_PROCESSORS}")
-  set(CMAKE_BUILD_PARALLEL_LEVEL ${NUMBER_OF_PROCESSORS})
-  set_property(GLOBAL PROPERTY JOB_POOLS compile_pool=${NUMBER_OF_PROCESSORS})
-  set(CMAKE_JOB_POOL_COMPILE compile_pool)
-  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
-endif()
+find_package(TBB REQUIRED)
 
 set(VERSION_INFO 0.0.1)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Python COMPONENTS Interpreter Development REQUIRED)
-find_package(pybind11 REQUIRED)
+include(FetchContent)
+FetchContent_Declare(
+        pybind11
+        GIT_REPOSITORY https://github.com/pybind/pybind11.git
+        GIT_TAG        v3.0.3
+)
+FetchContent_MakeAvailable(pybind11)
 
 function(add_cpp_library name source)
   add_library(${name} OBJECT ${source})
-  target_link_libraries(${name} PRIVATE pybind11::module Python::Python)
+  target_link_libraries(${name} PRIVATE pybind11::module Python::Python TBB::tbb)
   target_precompile_headers(
     ${name}
     PRIVATE
@@ -67,8 +58,9 @@ pybind11_add_module(
   python_entry_point.cpp
   ${CPP_OBJECT_TARGETS}
 )
+target_link_libraries(_cpp PRIVATE TBB::tbb)
 
-target_compile_options(_cpp PRIVATE -O3 -g -Wall -Wextra)
+target_compile_options(_cpp PRIVATE -Wall -Wextra)
 
 target_precompile_headers(
     _cpp

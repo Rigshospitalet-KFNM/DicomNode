@@ -1,12 +1,13 @@
 #pragma once
 
-#include<cuda/std/limits>
+#include <limits>
+#include "../declarations.cuh"
 
 struct FlatIndex final {
-  u32 index = cuda::std::numeric_limits<u32>::max();
+  u32 index = UINT32_MAX;
 
-  constexpr __device__ __host__ bool has_value() const noexcept {
-    return index != cuda::std::numeric_limits<u32>::max();
+  [[nodiscard]] constexpr __device__ __host__ bool has_value() const noexcept {
+    return index != UINT32_MAX;
   }
 
   constexpr __device__ __host__ operator u32&() noexcept {
@@ -17,7 +18,7 @@ struct FlatIndex final {
     return index;
   }
 
-  constexpr __device__ __host__ const u32& value() const noexcept {
+  [[nodiscard]] constexpr __device__ __host__ const u32& value() const noexcept {
     return index;
   }
 };

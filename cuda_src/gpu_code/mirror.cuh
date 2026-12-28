@@ -2,8 +2,6 @@
 
 // Standard library
 #include<stdint.h>
-#include<functional>
-#include<iostream>
 
 // Dicomnode imports
 #include"core/core.cuh"
@@ -98,7 +96,7 @@ class Mirror_Z {
         invert_index(index.z(), (int32_t)space.z())
       );
 
-      const cuda::std::optional<uint64_t> o_flat_inverted_index = space.flat_index(inverted_index);
+      const FlatIndex o_flat_inverted_index = space.flat_index(inverted_index);
 
       if(!o_flat_inverted_index.has_value()){
         assert(false);
@@ -126,7 +124,7 @@ class Mirror_XY {
         index.z()
       );
 
-      const cuda::std::optional<uint64_t> o_flat_inverted_index = space.flat_index(inverted_index);
+      const FlatIndex o_flat_inverted_index = space.flat_index(inverted_index);
 
       if(!o_flat_inverted_index.has_value()){
         assert(false);
@@ -153,7 +151,7 @@ class Mirror_XZ {
         invert_index(index.z(), (int32_t)space.z())
       );
 
-      const cuda::std::optional<uint64_t> o_flat_inverted_index = space.flat_index(inverted_index);
+      const FlatIndex o_flat_inverted_index = space.flat_index(inverted_index);
 
       if(!o_flat_inverted_index.has_value()){
         assert(false);
@@ -180,7 +178,7 @@ class Mirror_YZ {
         invert_index(index.z(), (int32_t)space.z())
       );
 
-      const cuda::std::optional<uint64_t> o_flat_inverted_index = space.flat_index(inverted_index);
+      const FlatIndex o_flat_inverted_index = space.flat_index(inverted_index);
 
       if(!o_flat_inverted_index.has_value()){
         assert(false);
@@ -209,7 +207,7 @@ class Mirror_XYZ {
         invert_index(index.z(), (int32_t)space.z())
       );
 
-      const cuda::std::optional<uint64_t> o_flat_inverted_index = space.flat_index(inverted_index);
+      const FlatIndex o_flat_inverted_index = space.flat_index(inverted_index);
 
       if(!o_flat_inverted_index.has_value()){
         assert(false);

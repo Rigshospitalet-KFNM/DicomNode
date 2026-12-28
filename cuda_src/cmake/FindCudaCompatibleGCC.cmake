@@ -14,7 +14,7 @@ Usage
 ^^^^^
 
     set(CUDA_GCC_MIN 6)
-    set(CUDA_GCC_MAX 15)      # e.g. CUDA 13.1 / 13.3 supported range
+    set(CUDA_GCC_MAX 13)      # e.g. CUDA 13.1 / 13.3 supported range
     include(FindCudaCompatibleGCC)
 
     project(myproject LANGUAGES CXX CUDA)
@@ -50,7 +50,7 @@ if(NOT DEFINED CUDA_GCC_MIN)
 endif()
 
 if(NOT DEFINED CUDA_GCC_MAX)
-    set(CUDA_GCC_MAX 15)
+    set(CUDA_GCC_MAX 13)
 endif()
 
 if(NOT DEFINED CUDA_GCC_SEARCH_PATHS)

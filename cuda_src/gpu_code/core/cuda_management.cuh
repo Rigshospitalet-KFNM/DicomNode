@@ -3,6 +3,7 @@
 #include<concepts>
 #include<functional>
 #include<tuple>
+#include<cassert>
 #include<stack>
 #include"error.cuh"
 

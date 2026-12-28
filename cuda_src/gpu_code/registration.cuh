@@ -1,9 +1,5 @@
 #pragma once
 
-#include<cuda/cmath>
-#include<cuda/std/array>
-#include<cuda/std/limits>
-
 #include "center_of_gravity.cuh"
 #include"core/core.cuh"
 #include"linear_interpolation.cuh"
@@ -16,7 +12,7 @@ namespace REGISTRATION {
     f32 scale = 1.0f;
     Point<3> translations = {0.0f,0.0f,0.0f};
     // Rotation are from the center of the Image in radians
-    cuda::std::array<f32, 3> rotations = {0.0f,0.0f,0.0f};
+    Point<3> rotations = {0.0f,0.0f,0.0f};
   };
 
   [[nodiscard]] __host__ __device__ inline SquareMatrix<3> to_linear(const ImageTranslation& translation) {

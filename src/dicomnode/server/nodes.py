@@ -97,13 +97,13 @@ class AbstractPipeline():
 
 
   # Input configuration
-  input: Dict[str, Type[AbstractInput]] = {}
+  input: dict[str, type[AbstractInput]] = {}
   "Defines the AbstractInput leafs for each Patient Node."
 
   patient_identifier_tag: int = 0x00100020 # Patient ID
   "Dicom tag to separate each study in the PipelineTree"
 
-  Identifier: Type[DicomIdentifier]
+  Identifier: type[DicomIdentifier] = DicomIdentifier
 
   data_directory: Optional[Path] = None
   """If None the pipeline will only store data in memory before processing.
