@@ -132,10 +132,12 @@ class DicomNodeRunner{
     DicomNodeRunner(std::function<void(dicomNodeError_t)> error_function)
     : m_error_function(std::move(error_function)) {}
 
-  DicomNodeRunner& operator|(const std::function<cudaError_t()>& func){
+
+  template<typename F>
+    requires std::invocable<F> && std::same_as<std::invoke_result_t<F>, cudaError_t>
+  DicomNodeRunner& operator|(F&& func){
     if(m_error == dicomNodeError_t::SUCCESS) [[likely]]{
-      const cudaError_t ret = func();
-      if(ret != cudaSuccess) [[unlikely]] {
+      if(const cudaError_t ret = func(); ret != cudaSuccess) [[unlikely]] {
         m_error = encode_cuda_error(ret);
         m_error_function(m_error);
       }
@@ -143,15 +145,18 @@ class DicomNodeRunner{
     return *this;
   }
 
-  DicomNodeRunner& operator|(const std::function<dicomNodeError_t()>& func){
-    if(m_error == dicomNodeError_t::SUCCESS) [[likely]]{
-      m_error = func();
-      if(m_error != dicomNodeError_t::SUCCESS) [[unlikely]]{
-        m_error_function(m_error);
+  template<typename F>
+  requires std::invocable<F> &&
+           std::same_as<std::invoke_result_t<F>, dicomNodeError_t>
+  DicomNodeRunner& operator|(F&& func){
+      if(m_error == dicomNodeError_t::SUCCESS) [[likely]]{
+        m_error = func();
+        if(m_error != dicomNodeError_t::SUCCESS)[[unlikely]]{
+          m_error_function(m_error);
+        }
       }
+      return *this;
     }
-    return *this;
-  }
 
   template<ValueStep F>
   auto operator|(F&& func) {
@@ -174,18 +179,7 @@ class DicomNodeRunner{
     return res;
   }
 
-  template<typename F>
-    requires std::invocable<F> &&
-             std::same_as<std::invoke_result_t<F>, dicomNodeError_t>
-  DicomNodeRunner& operator|(F&& func){
-    if(m_error == dicomNodeError_t::SUCCESS) [[likely]]{
-      m_error = func();
-      if(m_error != dicomNodeError_t::SUCCESS)[[unlikely]]{
-        m_error_function(m_error);
-      }
-    }
-    return *this;
-  }
+
 
   [[nodiscard]] constexpr dicomNodeError_t error() const noexcept {
     return m_error;

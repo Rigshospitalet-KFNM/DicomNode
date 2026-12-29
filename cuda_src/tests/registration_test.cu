@@ -1116,7 +1116,7 @@ TEST(REGISTRATION, OPTIMIZER_CAN_OPTIMIZE_WITH_TRANSLATION) {
   optimizer.step_size = REGISTRATION::ImageTranslation{
     .scale = 1.0f,
     .translations = Point<3>(1.0f,1.0f,1.0f),
-    .rotations = cuda::std::array{1.0f,1.0f,1.0f}
+    .rotations = Point<3>{1.0f,1.0f,1.0f}
   };
 
   optimizer.update_translation(cost_function);
